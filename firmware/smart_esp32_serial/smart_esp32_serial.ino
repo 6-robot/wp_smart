@@ -40,6 +40,7 @@
 #define LIDAR_POLL_BYTES 1024
 #define MAX_SCAN_POINTS 1200
 #define DISPLAY_UPDATE_MS 500
+#define OLED_RST_PIN 15
 
 HardwareSerial HostSerial(1);
 HardwareSerial LidarSerial(2);
@@ -589,6 +590,14 @@ void pollLidarSerial() {
   }
 }
 
+void oled_init() {
+  pinMode(OLED_RST_PIN, OUTPUT);
+  digitalWrite(OLED_RST_PIN, LOW);
+  delay(10);
+  digitalWrite(OLED_RST_PIN, HIGH);
+  delay(10);
+  }
+
 void setup() {
   // Coast before peripherals initialize; PID applies braking at zero speed.
   for (int pin : {11, 12, 13, 14, LIDAR_PWM_PIN}) { pinMode(pin, OUTPUT); digitalWrite(pin, LOW); }
@@ -603,6 +612,7 @@ void setup() {
   ledcAttachPin(LIDAR_PWM_PIN, LIDAR_PWM_CHANNEL);
   ledcWrite(LIDAR_PWM_CHANNEL, 0);
   pidTicker.attach_ms(10, pid_update);
+  oled_init();
   Wire.begin(9, 10); Wire.setTimeOut(10); Wire.setClock(100000);
   initImu();
   analogReadResolution(12); analogSetPinAttenuation(1, ADC_11db);
