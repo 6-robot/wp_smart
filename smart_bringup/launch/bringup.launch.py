@@ -4,62 +4,72 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
 from launch.conditions import IfCondition
-from launch.substitutions import Command, LaunchConfiguration
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
 
+def launch_camera(context):
+    # usb_cam 0.8.1 handles relative by-id symlink targets incorrectly.
+    # Resolve at launch time so camera_device overrides and USB reordering work.
+    camera_device = os.path.realpath(LaunchConfiguration('camera_device').perform(context))
+    return [Node(
+        package='usb_cam',
+        executable='usb_cam_node_exe',
+        name='usb_cam',
+        namespace=LaunchConfiguration('camera_namespace'),
+        output='screen',
+        parameters=[{
+            'video_device': camera_device,
+            'camera_name': 'smart_camera',
+            'frame_id': ParameterValue(
+                LaunchConfiguration('camera_frame_id'), value_type=str),
+            'image_width': ParameterValue(
+                LaunchConfiguration('camera_width'), value_type=int),
+            'image_height': ParameterValue(
+                LaunchConfiguration('camera_height'), value_type=int),
+            'framerate': ParameterValue(
+                LaunchConfiguration('camera_framerate'), value_type=float),
+            'pixel_format': ParameterValue(
+                LaunchConfiguration('camera_pixel_format'), value_type=str),
+            'camera_info_url': ParameterValue(
+                LaunchConfiguration('camera_info_url'), value_type=str),
+            'io_method': 'mmap',
+            'use_sim_time': False,
+        }],
+    )]
+
+
 def generate_launch_description():
-    default_params = os.path.join(
-        get_package_share_directory('smart_bringup'), 'config', 'smart_base.yaml')
-    model = os.path.join(
-        get_package_share_directory('smart_description'), 'urdf', 'smart.urdf.xacro')
-    # WCH UART bridge; override port for another board or a local udev alias.
-    default_port = (
-        '/dev/serial/by-id/usb-1a86_USB_Single_Serial_5C85476222-if00')
+    package_share = get_package_share_directory('smart_bringup')
+    camera_device = (
+        '/dev/video0')
+
     return LaunchDescription([
-        DeclareLaunchArgument('params_file', default_value=default_params),
-        DeclareLaunchArgument('port', default_value=default_port),
-        DeclareLaunchArgument('baud_rate', default_value='460800'),
         DeclareLaunchArgument(
-            'enable_cmd_vel_timeout', default_value='false',
-            description='Brake on stale cmd_vel; false holds velocity with 1 Hz keepalive'),
-        DeclareLaunchArgument('publish_model', default_value='true'),
-        DeclareLaunchArgument('imu_xyz', default_value='0 0 0'),
-        DeclareLaunchArgument('imu_rpy', default_value='0 0 0'),
-        DeclareLaunchArgument('use_imu_filter', default_value='true'),
+            'start_base', default_value='true',
+            description='Start the serial chassis; false previews only the camera'),
         DeclareLaunchArgument(
-            'imu_filter_params_file', default_value=os.path.join(
-                get_package_share_directory('smart_bringup'), 'config', 'imu_filter.yaml')),
-        Node(
-            package='robot_state_publisher',
-            executable='robot_state_publisher',
-            condition=IfCondition(LaunchConfiguration('publish_model')),
-            parameters=[{'robot_description': ParameterValue(Command([
-                'xacro ', model,
-                ' imu_xyz:="', LaunchConfiguration('imu_xyz'), '"',
-                ' imu_rpy:="', LaunchConfiguration('imu_rpy'), '"',
-            ]), value_type=str)}],
-            output='screen',
+            'camera_device', default_value=camera_device,
+            description='V4L2 image capture device; index0 is the Realtek camera'),
+        DeclareLaunchArgument('camera_namespace', default_value='camera'),
+        DeclareLaunchArgument('camera_frame_id', default_value='camera_optical_frame'),
+        DeclareLaunchArgument('camera_width', default_value='640'),
+        DeclareLaunchArgument('camera_height', default_value='480'),
+        DeclareLaunchArgument('camera_framerate', default_value='30.0'),
+        DeclareLaunchArgument(
+            'camera_pixel_format', default_value='mjpeg2rgb',
+            description='usb_cam capture/conversion format, e.g. mjpeg2rgb or yuyv'),
+        DeclareLaunchArgument(
+            'camera_info_url', default_value='',
+            description='Optional camera calibration YAML URL'),
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(
+                os.path.join(package_share, 'launch', 'base.launch.py')),
+            condition=IfCondition(LaunchConfiguration('start_base')),
         ),
-        Node(
-            package='smart_bringup',
-            executable='smart_base_node',
-            name='smart_base_node',
-            output='screen',
-            parameters=[LaunchConfiguration('params_file'), {
-                'port': LaunchConfiguration('port'),
-                'baud_rate': ParameterValue(LaunchConfiguration('baud_rate'), value_type=int),
-                'enable_cmd_vel_timeout': ParameterValue(
-                    LaunchConfiguration('enable_cmd_vel_timeout'), value_type=bool),
-            }],
-        ),
-        Node(
-            package='smart_bringup', executable='smart_imu_filter_node',
-            name='smart_imu_filter', output='screen',
-            condition=IfCondition(LaunchConfiguration('use_imu_filter')),
-            parameters=[LaunchConfiguration('imu_filter_params_file')],
-        ),
+        OpaqueFunction(function=launch_camera),
     ])

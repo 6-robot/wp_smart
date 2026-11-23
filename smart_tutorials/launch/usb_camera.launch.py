@@ -66,10 +66,5 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'camera_info_url', default_value='',
             description='Optional camera calibration YAML URL'),
-        IncludeLaunchDescription(
-            PythonLaunchDescriptionSource(
-                os.path.join(package_share, 'launch', 'bringup.launch.py')),
-            condition=IfCondition(LaunchConfiguration('start_base')),
-        ),
         OpaqueFunction(function=launch_camera),
     ])
