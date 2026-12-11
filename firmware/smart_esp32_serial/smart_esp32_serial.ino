@@ -21,7 +21,7 @@
 #define MAX_LINEAR_MPS 0.5f
 #define MAX_ANGULAR_RADPS 2.5f
 #define CMD_TIMEOUT_MS 3000
-#define FIRMWARE_VERSION 2026111707UL
+#define FIRMWARE_VERSION 2026121101UL
 #define MOTOR1_IN1 11
 #define MOTOR1_IN2 12
 #define MOTOR2_IN1 13
@@ -41,6 +41,8 @@
 #define MAX_SCAN_POINTS 1200
 #define DISPLAY_UPDATE_MS 500
 #define OLED_RST_PIN 15
+// smart_gpio.md: GPIO1 is the right panel LED; battery sensing uses GPIO8.
+#define BATTERY_ADC_PIN 8
 
 HardwareSerial HostSerial(1);
 HardwareSerial LidarSerial(2);
@@ -615,8 +617,8 @@ void setup() {
   oled_init();
   Wire.begin(9, 10); Wire.setTimeOut(10); Wire.setClock(100000);
   initImu();
-  analogReadResolution(12); analogSetPinAttenuation(1, ADC_11db);
-  batteryVoltage = analogReadMilliVolts(1)*0.001f*5.1f*3.3f/2.5f;
+  analogReadResolution(12); analogSetPinAttenuation(BATTERY_ADC_PIN, ADC_11db);
+  batteryVoltage = analogReadMilliVolts(BATTERY_ADC_PIN)*0.001f*5.1f*3.3f/2.5f;
   Serial.printf("OLED ready=%d\n", statusDisplay.begin());
   Serial.printf("WS2812 ready=%d\n", ws2812_init());
   Serial.printf("WP serial firmware %lu, UART1=460800, ratio=64:1\n", FIRMWARE_VERSION);
@@ -631,7 +633,7 @@ void loop() {
   static uint32_t lastBattery = 0, lastDebug = 0;
   if (uint32_t(now-lastBattery) >= 200) {
     lastBattery = now;
-    float voltage = analogReadMilliVolts(1)*0.001f*5.1f*3.3f/2.5f;
+    float voltage = analogReadMilliVolts(BATTERY_ADC_PIN)*0.001f*5.1f*3.3f/2.5f;
     batteryVoltage = batteryVoltage*0.9f+voltage*0.1f;
   }
   if (uint32_t(now-lastDebug) >= 1000) {

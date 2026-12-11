@@ -18,8 +18,6 @@ TF 链为 `map → odom → base_footprint → base_link → laser_link → lase
 以下命令从 colcon 工作空间根目录执行，先加载本机 ROS 2 Humble 环境：
 
 ```bash
-rosdep install --from-paths src/wp_smart --ignore-src -r -y
-colcon build --symlink-install --packages-up-to smart_tutorials
 source install/setup.bash
 ros2 launch smart_tutorials slam.launch.py
 ```
@@ -32,7 +30,7 @@ ros2 run nav2_map_server map_saver_cli -f src/wp_smart/smart_tutorials/maps/map
 
 ## 导航
 
-结束建图入口后再启动导航，默认加载本包 `maps/map.yaml` 及其引用的 `map.pgm`：
+结束建图 launch 后再启动导航，默认加载本包 `maps/map.yaml` 及其引用的 `map.pgm`：
 
 ```bash
 ros2 launch smart_tutorials navigation.launch.py
@@ -42,4 +40,4 @@ ros2 launch smart_tutorials navigation.launch.py
 
 在 RViz 中使用 **2D Pose Estimate** 设置实车初始位置，再使用 **Nav2 Goal** 发送目标。不要同时运行建图和 AMCL，以免重复发布 `map → odom`。
 
-底盘默认关闭指令超时刹车，并以 1 Hz 重发最后速度。需要在 ROS 指令中断后自动停车时，启动建图或导航入口加 `enable_cmd_vel_timeout:=true`。
+底盘默认关闭指令超时刹车，并以 1 Hz 重发最后速度。需要在 ROS 指令中断后自动停车时，启动建图或导航 launch 加 `enable_cmd_vel_timeout:=true`。
